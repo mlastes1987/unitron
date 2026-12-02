@@ -1,4 +1,4 @@
-"""Capture the English preview through the opening battle with Beetle NeoPop."""
+"""Capture the English menus, opening scenes, and combat log with Beetle NeoPop."""
 
 import argparse
 import ctypes as c
@@ -6,6 +6,11 @@ import struct
 import tempfile
 import zlib
 from pathlib import Path
+
+
+CONFIRM, LEFT, RIGHT = 0, 6, 7  # RetroPad B maps to Neo Geo Pocket A.
+CANCEL, DOWN = 8, 5
+CRAWL_FRAMES = 34000
 
 
 class GameInfo(c.Structure):
@@ -111,40 +116,99 @@ class Emulator:
         )
 
 
-def opening(emu, out, sample_crawl):
-    a_button, left = 0, 6  # Libretro maps RetroPad B to Neo Geo Pocket A.
+def main_menu(emu):
     emu.tick(1013)
-    emu.press(a_button, 120)
-    emu.press(a_button, 120)
+    emu.press(CONFIRM, 120)
+    emu.press(CONFIRM, 120)
+
+
+def menu_preview(emu, out):
+    main_menu(emu)
+    for _ in range(3):
+        emu.press(DOWN, 15)
+    emu.press(CONFIRM, 100)
+    emu.capture(out / "options.png")
+    emu.press(CANCEL, 100)
+    emu.press(DOWN, 15)
+    emu.press(DOWN, 15)
+    emu.press(CONFIRM, 100)
+    emu.capture(out / "parts-list.png")
+
+
+def opening(emu, out, sample_crawl, partner_steps=0):
+    main_menu(emu)
     emu.capture(out / "main-menu.png")
-    emu.press(a_button, 120)
+    emu.press(CONFIRM, 120)
     emu.capture(out / "file-picker.png")
-    emu.press(a_button, 120)
+    emu.press(CONFIRM, 120)
     emu.capture(out / "file-confirmation.png")
-    emu.press(left, 50)
-    emu.press(a_button, 150)
+    emu.press(LEFT, 50)
+    emu.press(CONFIRM, 150)
     emu.capture(out / "player-picker.png")
-    emu.press(a_button, 100)
+    emu.press(CONFIRM, 100)
     emu.capture(out / "player-name.png")
-    emu.press(a_button, 100)
+    emu.press(CONFIRM, 100)
+    for _ in range(partner_steps):
+        emu.press(RIGHT, 30)
     emu.capture(out / "partner-picker.png")
-    emu.press(a_button, 100)
+    emu.press(CONFIRM, 100)
     emu.capture(out / "partner-name.png")
-    emu.press(a_button, 180)
+    emu.press(CONFIRM, 180)
     emu.capture(out / "party-confirmation.png")
-    emu.press(a_button, 150)
+    emu.press(CONFIRM, 150)
     emu.capture(out / "prologue-prompt.png")
-    emu.press(a_button, 250)
+    emu.press(CONFIRM, 250)
     emu.capture(out / "prologue.png")
 
     if sample_crawl:
-        for frame in range(550, 22551, 550):
+        for frame in range(550, CRAWL_FRAMES + 1, 550):
             emu.tick(550)
             emu.capture(out / f"crawl-{frame:05}.png")
-        emu.tick(450)
+        emu.tick(CRAWL_FRAMES % 550)
     else:
-        emu.tick(23000)
+        emu.tick(CRAWL_FRAMES)
     emu.capture(out / "first-battle.png")
+
+
+def workshop(emu, out):
+    # Select Attack and confirm the first weapon. Leave time for the first
+    # two encounters to finish and the next opponent to appear.
+    for _ in range(4):
+        emu.press(CONFIRM, 120)
+        emu.press(CONFIRM, 130)
+        emu.tick(700)
+
+    # The cutscene advances one page per confirmation once its crawl ends.
+    # Capture each step so dialogue and name substitutions can be inspected.
+    for step in range(330):
+        emu.press(CONFIRM, 120)
+        emu.capture(out / f"workshop-{step:03}.png")
+
+
+def battle_preview(emu, out):
+    for encounter in range(2):
+        emu.press(CONFIRM, 315)
+        emu.press(CONFIRM, 87)
+        emu.capture(out / f"bandit-{encounter + 1}-attack.png")
+        emu.tick(184)
+        emu.capture(out / f"bandit-{encounter + 1}-damage.png")
+        emu.tick(44)
+        emu.press(CONFIRM, 123)
+        emu.capture(out / f"bandit-{encounter + 1}-defeated.png")
+        emu.tick(192)
+        emu.press(CONFIRM, 180)
+        emu.capture(out / f"foe-{encounter + 2}-arrival.png")
+        emu.tick(135)
+
+    emu.press(CONFIRM, 332)
+    emu.press(CONFIRM, 332)
+    # Sample the counterattack and follow-up because the boss can use
+    # different moves with different animation and message timings.
+    for action in range(2):
+        emu.press(CONFIRM, 40)
+        for frame in range(40, 321, 20):
+            emu.capture(out / f"boss-{action + 1}-{frame:03}.png")
+            emu.tick(20)
 
 
 def main():
@@ -153,15 +217,28 @@ def main():
     parser.add_argument("--rom", type=Path, default=Path("build/unitron-english-preview.ngc"))
     parser.add_argument("--out", type=Path, default=Path("build/qa"))
     parser.add_argument("--sample-crawl", action="store_true", help="capture the crawl every 550 frames")
+    route = parser.add_mutually_exclusive_group()
+    route.add_argument("--workshop", action="store_true", help="advance through the workshop and shrine scenes")
+    route.add_argument("--menus", action="store_true", help="capture Options and Parts List from the main menu")
+    route.add_argument("--battle", action="store_true", help="capture combat messages from the opening battles")
+    parser.add_argument("--partner-steps", type=int, choices=range(10), default=0,
+                        help="right presses before confirming the partner")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="unitron-qa-") as work:
         emulator = Emulator(args.core, args.rom, Path(work))
         try:
-            opening(emulator, args.out, args.sample_crawl)
+            if args.menus:
+                menu_preview(emulator, args.out)
+            else:
+                opening(emulator, args.out, args.sample_crawl, args.partner_steps)
+                if args.workshop:
+                    workshop(emulator, args.out)
+                elif args.battle:
+                    battle_preview(emulator, args.out)
         finally:
             emulator.close()
-    print(f"Captured the opening route in {args.out}")
+    print(f"Captured screenshots in {args.out}")
 
 
 if __name__ == "__main__":
