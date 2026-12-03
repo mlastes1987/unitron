@@ -1,0 +1,8 @@
+{
+  "1": ["Unitron Stats", "", "Attack", " R: Right arm attack power", " L: Left arm attack power", "", "Defense", " R: Right arm defense", " L: Left arm defense", "", "Speed: How fast you act", "", "HP: Durability", "EP: Energy", "", "AT: Chassis element"],
+  "2": ["Elements 1", "", "Unitrons and monsters", "have elements.", "", "A Unitron's element", "depends on its race.", "", "[Fire] Humans", "[Wood] Foresters", "[Wind] Beastkin", "[Water] Fairies", "[Earth] Gnomes"],
+  "3": ["Elements 2", "", "[Fire] Fire", "[Wind] Wind", "[Wood] Wood", "[Water] Water", "[Earth] Earth", "[Dark] Dark", "[Light] Light", "None: No element", "", "With no element, you get", "no elemental advantages", "or penalties."],
+  "4": ["Elements 3", "", "Element: Strong / Weak", "[Fire] Fire: Wood / Water", "[Wind] Wind: Water / Earth", "[Wood] Wood: Earth / Fire", "[Water] Water: Fire / Wind", "[Earth] Earth: Wind / Wood", "[Light] Light: Neutral to all", "[Dark] Dark: All / Light", "", "Elements affect damage.", "", "Check the enemy's element", "to gain an edge in battle."],
+  "5": ["Dungeons", "", "Verdant Forest", " A forest with land beasts.", "", "Silver Lake", " A cavern with sea beasts.", "", "Mirage Tower", " Old ruins with sky beasts.", "", "Rafias Ruins", " A ruined city with Maki,", " a kind of Unitron monster."],
+  "6": ["Dungeon Objects 1", "", "Springs", " Press A at a blue spring.", " It can restore HP or EP,", " but it can also hurt you.", "", "Monoliths", " Press A at a black tablet.", " It can raise your stats.", " Sometimes it lowers them."]
+}

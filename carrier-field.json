@@ -1,0 +1,39 @@
+{
+  "1": [
+    ["A monster might be nearby.", "I'll get us ready fast!"],
+    ["A monster might show up...", "I'll get ready in a hurry!"],
+    ["...No sign of monsters.", "I'll start getting ready."],
+    ["No monsters nearby.", "I'll get us ready."],
+    ["Looks clear!", "Hang on while I get us set."],
+    ["No monsters here, meow.", "Wait while I get us ready!"],
+    ["We seem safe for now.", "Let's get ready."],
+    ["Well... it looks safe.", "I'll get us ready."],
+    ["No monsters nearby, right?", "I'd better hurry!"],
+    ["Um... we're safe, right?", "I-I'll get us ready."]
+  ],
+  "2": [
+    ["Good luck, {PLAYER}!"],
+    ["Do your best, {PLAYER}!"],
+    ["See you, {PLAYER}."],
+    ["...Good luck, {PLAYER}."],
+    ["Give it your all!", "{PLAYER}!"],
+    ["Good luck, {PLAYER}!"],
+    ["Well then, good luck."],
+    ["Go on. Do your best."],
+    ["You've got this!", "{PLAYER}!"],
+    ["Um... good luck!"]
+  ],
+  "24": ["Leave the dungeon?"],
+  "25": [
+    ["OK! We're getting out!"],
+    ["Okay! Let's get going."],
+    ["...Time to get out of here."],
+    ["All right. We're leaving."],
+    ["All right! Let's move!"],
+    ["We're out of here, meow!"],
+    ["Very well. Let's go."],
+    ["Let's get out of here."],
+    ["Escape system on!"],
+    ["Y-yes! We're getting out!"]
+  ]
+}

@@ -6,10 +6,14 @@ This work-in-progress English translation of the Neo Geo Pocket Color game uses 
 
 - The opening menus, character setup, and scrolling prologue. The crawl uses blue text with its original drop shadow and extra row spacing to keep the top rows from breaking up.
 - Main story scenes through Yggdrasil's core and the Agastia sequence, plus the Albaris Palace visits and Faina's 50-question quiz.
-- World Map destinations and checkpoint choices, Albaris location labels, the shrine status display, and parts shop menus and dialogue.
-- Battle commands, enemy names and moves, weapon info, skills, combat and reward messages, and all named equipment entries.
+- World Map destinations and checkpoint choices, Albaris location labels, the shrine status display, treasure chests, parts shop menus and dialogue, and Carrier dialogue for departure, inventory, and Hangar actions.
+- Optional town conversations with Arkis, Sayaka, Sirius, and Lanza, including dungeon tips, guild follow-ups, Sirius's scenes with Satella, and Lanza's return to the Arena.
+- Battle commands, enemy names and moves, weapon info, skills, combat and reward messages, and all named equipment entries. Normal and Talk modes include partner and Erel support calls.
+- Unitron Arena entry, grade selection, and tournament rewards, plus Carrier item effects and equipment details.
+- Link Mode setup and help, Link Arena menus, battle wagers and results, and item trade dialogue.
+- All 17 pages of the main-menu Help, including the element chart, dungeon objects, battle commands, development, and Erel care.
 
-Some optional scenes and partner-specific battle dialogue are still in progress.
+Some optional scenes and interface messages are still in progress.
 
 ## Build the preview
 
@@ -50,10 +54,17 @@ Menus and dialogue compose glyphs at runtime. The scrolling prologue uses precom
 | Guild trial and first assignment | `albaris.json`, `silver-lake.json`, `bandit-job.json`, `verdant-forest.json` |
 | Rafias, Mirage Tower, and guild briefings | `rafias.json`, `rafias-return.json`, `mirage-tower.json`, `mirage-briefing.json` |
 | Door of Fate and post-credits scenes | `door-of-fate.json`, `postgame-epilogue.json`, `postgame-tower.json`, `postgame-guild.json`, `postgame-gate.json` |
+| Optional town conversations | `town-arkis.json`, `town-guild.json`, `town-sayaka*.json`, `town-sirius-*.json`, `town-lanza*.json` |
 | Yggdrasil | `yggdrasil-trials.json`, `yggdrasil-core.json`, `yggdrasil-merchant.json`, `yggdrasil-town.json` |
 | Palace visits and Faina's quiz | `palace-arrival.json`, `palace-faina.json`, `palace-myun.json`, `palace-quiz-rules.json`, `palace-quiz-1-25.json`, `palace-quiz-26-50.json` |
+| Unitron Arena and Carrier item effects | `arena.json`, `carrier-effects.json` |
+| Link Mode setup, help, and lobby | `link-intro.json`, `link-lobby.json` |
+| Link battle wagers, results, and item trades | `link-wager.json`, `link-results.json`, `link-trade.json` |
+| Main-menu Help | `help-basics.json`, `help-combat.json`, `help-workshop.json` |
 
 Dialogue entries use source ROM offsets and up to two lines of English. The build checks pixel widths, including space for inserted player, partner, and Erel names.
+
+The Carrier files `carrier-field.json`, `carrier-items.json`, and `carrier-hangar.json` use decimal row numbers from the partner dialogue table. A row can supply one message or ten partner-specific messages.
 
 `items.json`, `equipment.json` and `skills.json` are indexed by zero-based ROM table entries. Each entry contains the menu name followed by the description. The build checks names and descriptions against their window widths and wraps equipment descriptions to two lines. Ten Erel core aliases retain their original description pointers, which reference shared cries.
 

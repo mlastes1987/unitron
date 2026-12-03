@@ -1,0 +1,23 @@
+{
+  "14": ["All right!", "I'll open the Hangar."],
+  "15": ["What should we do?"],
+  "16": ["Whose stats?"],
+  "17": ["Here are the Unitron stats."],
+  "18": ["{PLAYER}'s stats."],
+  "19": ["Here are my stats."],
+  "20": ["{EREL}'s stats."],
+  "21": ["Which part will you equip?"],
+  "26": ["Develop which part?"],
+  "27": ["Which material will you use?"],
+  "28": ["Use a tool?"],
+  "29": ["Which tool will you use?"],
+  "30": ["Start development?"],
+  "31": ["Developing the part..."],
+  "32": ["We did it!", "Development succeeded."],
+  "33": ["Look!", "The part evolved!"],
+  "34": ["I'm sorry...", "Development failed."],
+  "35": ["Continue developing parts?"],
+  "36": ["Feed your Erel?"],
+  "37": ["Feed it which material?"],
+  "38": ["Use this material?"]
+}

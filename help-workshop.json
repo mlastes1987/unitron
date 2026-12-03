@@ -1,0 +1,8 @@
+{
+  "12": ["Development 1", "", "Use materials to upgrade", "arms, legs, or backpacks.", "", "1. Choose a part to develop.", "2. Choose a material.", "3. Use a tool if you like.", "4. Start development!", "", "Upgrades boost part stats.", "The part can also evolve", "into a different part."],
+  "13": ["Development 2", "", "A part can be developed", "up to ten times.", "", "Upgrade it nine times, then", "evolve it on the tenth to", "make a stronger part.", "", "Combinations to try:", " Rapier + Emerald", " Knight + Fireruby", " Deadfin + Ice Crux"],
+  "14": ["Raising Your Erel 1", "", "Raise your Erel to", "strengthen your Unitron.", "", "EP comes from the Erel.", "Raise it to increase EP.", "", "To feed your Erel, select", "Raise in the Carrier's", "Hangar menu."],
+  "15": ["Raising Your Erel 2", "", "Which materials your Erel", "likes depends on your", "partner's race.", "", "Favorite materials give", "a big boost to its stats.", "Disliked materials can", "lower its stats sharply.", "", "Find out what your Erel", "likes to raise it faster."],
+  "16": ["Game Tips 1", "", "Can't beat an enemy?", "Leveling up alone won't", "strengthen your Unitron.", "", "1. Equip different parts.", "2. Upgrade your parts.", "3. Raise your Erel.", "", "To increase EP, focus on", "raising your Erel."],
+  "17": ["Game Tips 2", "", "Choosing an arm", "Sword: High attack and", " defense.", "Axe: High attack and HP.", "Spear / Whip: Balanced.", "Shield: High defense,", " no attack.", "Bow: High attack,", " no defense.", "Gun: Uses ammo.", " Attacks cost no EP."]
+}

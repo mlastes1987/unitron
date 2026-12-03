@@ -1,0 +1,7 @@
+{
+  "7": ["Dungeon Objects 2", "", "Wormholes", " Step into a blue vortex", " to reach another dungeon.", " Check the nearby tablet", " to learn where it leads.", "", "Teleporters", " Step onto a magic circle", " to warp to another spot", " in the same dungeon.", " Matching colors are linked."],
+  "8": ["Combat 1", "", "Attack", " Use the right or left arm.", " The other arm defends.", "", "Special", " Use a skill you've learned.", "Items", " Use an item from your bag.", "Charge", " Recover 30% EP.", "Retreat", " Try to escape the battle."],
+  "9": ["Combat 2", "", "Recovering HP", " Use Repair items or", " a healing skill. Returning", " to town also restores HP.", "", "Recovering EP", " Use Energy items or", " the Charge command."],
+  "10": ["Combat 3", "", "Limited-use arms", " Some arms have a limit on", " how often they can attack", " in a single battle.", "", " At zero uses, the arm", " can no longer attack.", "", " Uses refill after battle."],
+  "11": ["Status Effects", "", "Poison: Damages HP.", "Drain: Damages EP.", "Rust: Damages HP and EP.", "", "Paralysis: Blocks attacks.", "Virus: Blocks special skills.", "Blind: Halves Speed."]
+}

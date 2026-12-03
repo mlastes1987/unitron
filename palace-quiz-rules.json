@@ -60,5 +60,12 @@
   "1bbb17": ["Well, then...", "I wish you good luck!"],
   "1bbb3d": ["Oh!", "Well done!"],
   "1bbb55": ["Oh, dear...", "I'm afraid..."],
-  "1bbb6f": ["That's incorrect!"]
+  "1bbb6f": ["That's incorrect!"],
+  "1bc795": ["Oh, my!", "I'm out of questions."],
+  "1bc7b9": ["Oh, that's your first miss.", "Let's try another one."],
+  "1bc7df": ["So close! So very close!", "That's your second miss."],
+  "1bc806": ["Oh, dear...", "That's your third miss."],
+  "1bc826": ["Oh, my...", "I'm terribly sorry."],
+  "1bc83e": ["I truly do regret", "having to say this..."],
+  "1bc858": ["But I can't offer you", "a quiz right now."]
 }

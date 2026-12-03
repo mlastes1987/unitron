@@ -286,6 +286,7 @@ def build_rom(base, renderer):
     write_change(rom, 0x1E712, b"\xc1\x37\x65\x61", b"\x1d" + address(SHOP_COLUMN, 3))
     for command, original, routine in (
         (1, 0x1E790, 0x3E00CD), (8, 0x1E7BB, 0x3E00BB), (9, 0x1E7BB, 0x3E00C0),
+        (10, 0x1E7BB, 0x3E00DF), (15, 0x1E7FA, 0x3E02A0),
     ):
         write_change(rom, 0x1E737 + command * 4, address(original, 4), address(routine, 4))
     write_change(
@@ -548,31 +549,6 @@ def build_rom(base, renderer):
     for index, (original, label) in enumerate(battle_prompts):
         redirect(0xF010B + index * 3, original, text_record([label], advances, 18, clear=True), size=3)
 
-    tables = json.loads((ROOT / "battle.json").read_text(encoding="utf-8"))
-    single_rewards = {0xF737D, 0xF7431, 0xF74E5}
-    stacked_rewards = {0xF916D, 0xF9239, 0xF9307}
-    for key, (normal, *dialogue) in tables.items():
-        start = int(key, 16)
-        clear = start not in single_rewards | stacked_rewards
-        suffix = [""] if start in stacked_rewards else []
-        if len(dialogue) not in (0, 1, 10):
-            raise ValueError(f"Battle table {key} must have zero, one, or ten Talk variants")
-        variants = dialogue if len(dialogue) == 10 else (dialogue or [normal]) * 10
-        try:
-            records = [
-                text_record(lines + suffix, advances, 18, blank_rows=int(clear), clear=clear, battle=True)
-                for lines in (normal, *variants)
-            ]
-        except ValueError as error:
-            raise ValueError(f"Battle table {key}: {error}") from error
-        for index, record in enumerate(records):
-            pointer = start + index * 3
-            original = int.from_bytes(base[pointer:pointer + 3], "little") - ROM_BASE
-            if (not start + 33 <= original < 0xFC300
-                    or (base[original:original + 2] == b"\xff\x02") != clear):
-                raise ValueError(f"Unexpected battle table entry at {pointer:#08x}")
-            redirect(pointer, original, record, size=3, expanded=True)
-
     for filename, store, bank, command in (
         ("workshop.json", store_text, VWF_CODE, b"\xff\x0c"),
         ("meris.json", store_expanded, SECOND_BANK, b"\xff\x0d"),
@@ -603,6 +579,33 @@ def build_rom(base, renderer):
                 raise ValueError(f"Inline marker collides with the event terminator at {key}")
             write_change(rom, start, base[start:end], marker.ljust(length, b"\0"))
 
+    # Allocate the short inline dialogue offsets first. Battle messages use
+    # full cartridge pointers and can follow them past the first 64 KiB.
+    tables = json.loads((ROOT / "battle.json").read_text(encoding="utf-8"))
+    single_rewards = {0xF737D, 0xF7431, 0xF74E5}
+    stacked_rewards = {0xF916D, 0xF9239, 0xF9307}
+    for key, (normal, *dialogue) in tables.items():
+        start = int(key, 16)
+        clear = start not in single_rewards | stacked_rewards
+        suffix = [""] if start in stacked_rewards else []
+        if len(dialogue) not in (0, 1, 10):
+            raise ValueError(f"Battle table {key} must have zero, one, or ten Talk variants")
+        variants = dialogue if len(dialogue) == 10 else (dialogue or [normal]) * 10
+        try:
+            records = [
+                text_record(lines + suffix, advances, 18, blank_rows=int(clear), clear=clear, battle=True)
+                for lines in (normal, *variants)
+            ]
+        except ValueError as error:
+            raise ValueError(f"Battle table {key}: {error}") from error
+        for index, record in enumerate(records):
+            pointer = start + index * 3
+            original = int.from_bytes(base[pointer:pointer + 3], "little") - ROM_BASE
+            if (not start + 33 <= original < 0xFC300
+                    or (base[original:original + 2] == b"\xff\x02") != clear):
+                raise ValueError(f"Unexpected battle table entry at {pointer:#08x}")
+            redirect(pointer, original, record, size=3, expanded=True)
+
     # Move a text-bearing opcode and jump back to the original continuation.
     # This also lets new inline dialogue grow past the 64 KiB marker page.
     event_jump = b"\x02"
@@ -622,14 +625,40 @@ def build_rom(base, renderer):
         (0x1B9878, "Talk"), (0x1B9881, "Quiz"), (0x1B988A, "Back"),
         (0x1BA370, "Talk"), (0x1BA379, "Tips"), (0x1BA384, "Back"),
         (0x1BB967, "Raywing"), (0x1BB973, "ArsMagna"),
+        (0x59DAD, "Yes"), (0x59DB5, "No"), (0x59E59, "Yes"), (0x59E61, "No"),
+        (0x59F12, "Yes"), (0x59F1A, "No"),
+        (0x5A428, "Battle"), (0x5A432, "Trade"), (0x5A43C, "Quit"),
+        (0x5A574, "Yes"), (0x5A57C, "No"), (0x5A6B4, "Yes"), (0x5A6BC, "No"),
+        (0x5A804, "Yes"), (0x5A80C, "No"),
+        (0x5AD15, "Start"), (0x5AD1F, "Equip"), (0x5AD28, "Back"),
     ):
         if base[start] != 0x13:
             raise ValueError(f"Missing event choice at {start:#08x}")
         relocate_event_text(start, start + 4, text_record([label], advances, 7))
 
+    # Link battles and trades repeat the Yes/No pair in partner branches.
+    # Preserve each pair's original branch targets.
+    for text_start in (
+        0x5B232, 0x5BF89, 0x5D3EA,
+        0x5C709, 0x5C734, 0x5C760, 0x5C78D, 0x5C7B8,
+        0x5C7E5, 0x5C811, 0x5C83C, 0x5C866, 0x5C891,
+        0x5CD94, 0x5CDC1, 0x5CDEF, 0x5CE1E, 0x5CE4D,
+        0x5CE7C, 0x5CEAA, 0x5CED7, 0x5CF03, 0x5CF30,
+    ):
+        start = text_start - 4
+        for native, label in ((b"\x1a\x02", "Yes"), (b"\x02\x02\x04", "No")):
+            end = start + 4 + len(native) + len(END)
+            if base[start] != 0x13 or base[start + 4:end] != native + END:
+                raise ValueError(f"Unexpected Link choice at {start:#08x}")
+            relocate_event_text(start, start + 4, text_record([label], advances, 7))
+            start = end
+
     for filename in (
         "yggdrasil-town.json", "palace-arrival.json", "palace-faina.json", "palace-myun.json",
-        "palace-quiz-rules.json",
+        "palace-quiz-rules.json", "town-arkis.json", "town-sayaka.json", "town-guild.json",
+        "town-sirius-guild.json", "town-sirius-rafias.json", "town-sirius-satella.json",
+        "town-sayaka-return.json", "town-lanza.json", "town-lanza-arena.json",
+        "link-intro.json", "link-lobby.json", "link-wager.json", "link-results.json", "link-trade.json",
     ):
         for key, lines in json.loads((ROOT / filename).read_text(encoding="utf-8")).items():
             text_start = int(key, 16)
@@ -902,6 +931,203 @@ def build_rom(base, renderer):
         if missing := records.keys() - found:
             offsets = ", ".join(f"{key:x}" for key in sorted(missing))
             raise ValueError(f"Missing map script references for {filename}: {offsets}")
+
+    # The field engine assembles chest rewards across separate print calls.
+    # Leave the same row advances and keep the native item and number lookups.
+    for pointer, original, lines in (
+        (0x273A6, 0xB7A87, ["Open the treasure chest?", "", choices(16, 48, advances)]),
+        (0x27570, 0xB7AA2, ["", "The chest was empty."]),
+        (0x274DE, 0xB7AB3, [" found!", ""]),
+        (0x2750A, 0xB7ABD, ["{PLAYER} received", ""]),
+        (0x27544, 0xB7ABD, ["{PLAYER} received", ""]),
+        (0x2752A, 0xB7AC4, [""]),
+        (0x274FB, 0xB7ACD, ["", "Your inventory is full."]),
+        (0x27539, 0xB7ADF, ["Found some gold!", ""]),
+        (0x27559, 0xB7AEC, [" G."]),
+        (0x27584, 0xB7AF5, ["A trap went off!", "A needle pricked your hand.", "You've been poisoned!"]),
+        (0x2759E, 0xB7B29, ["A trap went off!", "Smoke pours out!", "You've been blinded!"]),
+        (0x275C7, 0xB7B5B, ["A trap went off!", "The chest exploded!", ""]),
+        (0x275DB, 0xB7B80, ["A trap went off!", "It drained your energy!", ""]),
+        (0x27618, 0xB7BAF, ["A trap went off!", "Your surroundings warped!", "{PLAYER} teleported!"]),
+    ):
+        redirect(pointer, original, text_record(lines, advances, 18), expanded=True)
+    write_change(rom, 0x27600, b"\x21\x05\x23\x03", b"\x1b" + address(0x3E0158, 3))
+    write_erased(rom, 0x3E03E0, text_record([" HP lost!"], advances, 18))
+    write_erased(rom, 0x3E03F0, text_record([" EP lost!"], advances, 18))
+
+    for pointer, original, label in (
+        (0x1AF87, 0x1AF74, "Parts"), (0x1AF8D, 0x1AF79, "Items"), (0x1AF93, 0x1AF7F, "Back"),
+        (0x1AFEA, 0x1AFC1, "Arms"), (0x1AFF0, 0x1AFC6, "Legs"), (0x1AFF6, 0x1AFCB, "Backpack"),
+        (0x1AFFC, 0x1AFD3, "Materials"), (0x1B002, 0x1AFDA, "Extras"), (0x1B008, 0x1AFE2, "Back"),
+        (0x1B058, 0x1B03F, "Recovery"), (0x1B05E, 0x1B045, "Combat"),
+        (0x1B064, 0x1B04B, "Tools"), (0x1B06A, 0x1B050, "Back"),
+        (0x1B0B9, 0x1B09B, "Equip"), (0x1B0BF, 0x1B0A0, "Develop"),
+        (0x1B0C5, 0x1B0A6, "Raise"), (0x1B0CB, 0x1B0AC, "Stats"), (0x1B0D1, 0x1B0B1, "Back"),
+        (0x1B127, 0x1B105, "Unitron"), (0x1B12D, 0x1B10C, "Pilot"),
+        (0x1B133, 0x1B113, "Engineer"), (0x1B139, 0x1B11A, "Erel"), (0x1B13F, 0x1B11F, "Back"),
+        (0x1B19C, 0x1B173, "R Arm"), (0x1B1A2, 0x1B179, "L Arm"), (0x1B1A8, 0x1B17F, "Legs"),
+        (0x1B1AE, 0x1B184, "Backpack"), (0x1B1B4, 0x1B18C, "Extras"), (0x1B1BA, 0x1B194, "Back"),
+        (0x1B5A1, 0x1B5D4, "Owned"),
+        (0x1C496, 0x1C543, "Name:"), (0x1C4B1, 0x1C549, "Class: Pilot"),
+        (0x1C4BF, 0x1C554, "Level:"), (0x1C4DD, 0x1C55A, "Rank:"), (0x1C530, 0x1C56C, "Crest:"),
+        (0x1C57B, 0x1C5D5, "Legend"), (0x1C588, 0x1C5DC, "M.O.M."), (0x1C595, 0x1C5E3, "High Master"),
+        (0x1C5A2, 0x1C5EB, "Lord"), (0x1C5AF, 0x1C5F0, "Duke"), (0x1C5BC, 0x1C5F6, "Marquis"),
+        (0x1C5C9, 0x1C5FC, "Viscount"), (0x1C5D0, 0x1C604, "Novice"),
+        (0x1C70B, 0x1C79D, "Name:"), (0x1C726, 0x1C7A3, "Class: Engineer"),
+        (0x1C734, 0x1C7AE, "Level:"), (0x1C78A, 0x1C7C6, "Crest:"),
+        (0x1C8FA, 0x1C9AA, "Name:"), (0x1C915, 0x1C9B0, "Class: ???"),
+    ):
+        redirect(pointer, original, text_record([label], advances, 10), expanded=True)
+
+    carrier_rows = {
+        7: [choices(32, 80, advances)],
+        9: [positioned("Use", "Discard", 0, 40, advances)],
+    }
+    for filename in ("carrier-field.json", "carrier-items.json", "carrier-hangar.json"):
+        for key, lines in json.loads((ROOT / filename).read_text(encoding="utf-8")).items():
+            row = int(key)
+            if not 0 <= row < 40 or row in carrier_rows:
+                raise ValueError(f"Invalid Carrier row {key} in {filename}")
+            carrier_rows[row] = lines
+
+    # Each partner owns the same 40 dialogue slots. Rows with ten entries
+    # retain individual voices. Other rows share English for the same action.
+    for row, lines in carrier_rows.items():
+        variants = [lines] * 10 if isinstance(lines[0], str) else lines
+        if len(variants) != 10:
+            raise ValueError(f"Expected ten partners for Carrier row {row}")
+        for index, variant in enumerate(variants):
+            pointer = 0x199C9 + index * 0xA0 + row * 4
+            original = int.from_bytes(base[pointer:pointer + 4], "little") - ROM_BASE
+            if not 0x17897 <= original < 0x199C9:
+                raise ValueError(f"Unexpected Carrier text pointer at {pointer:#08x}")
+            clear = base[original:original + 2] == b"\xff\x02"
+            try:
+                record = text_record(variant, advances, 18, clear=clear, blank_rows=1)
+            except ValueError as error:
+                raise ValueError(f"Carrier row {row}, partner {index + 1}: {error}") from error
+            # The typewriter uses FF 05 through FF 07 for native names.
+            for command, native in zip(NAME_CONTROLS.values(), (5, 6, 7), strict=True):
+                record = record.replace(command, b"\xff\x0a" + bytes((0xFF, native)) + VWF_MODE)
+            end = base.index(END, original)
+            if base[end - 2:end] == b"\xff\x0f":
+                record = record[:-2] + b"\xff\x0f" + END
+            redirect(pointer, original, record, expanded=True)
+
+    # The Carrier reads the first text pointer in each 13-byte use record.
+    # The other pointers select the native effect and battle presentation.
+    carrier_effects = json.loads((ROOT / "carrier-effects.json").read_text(encoding="utf-8"))
+    for key, label in carrier_effects.items():
+        effect = int(key, 16)
+        if not 0x18 <= effect <= 0x2A:
+            raise ValueError(f"Invalid Carrier item effect {key}")
+        for variant in range(11):
+            entry = 0xE4612 + ((effect - 0x18) * 11 + 1 + variant) * 13
+            original = int.from_bytes(base[entry + 1:entry + 4], "little") - ROM_BASE
+            if base[entry] != 0x80 or not 0xE5B4E <= original < 0xE72DF:
+                raise ValueError(f"Unexpected Carrier item effect at {entry:#08x}")
+            redirect(entry + 1, original, text_record([label], advances, 18), size=3, expanded=True)
+
+    for pointer, original, label, columns in (
+        (0x1B83B, 0x1C391, "Attack", 9), (0x1B8C7, 0x1C397, "Defense", 9),
+        (0x1B953, 0x1C39D, "Speed", 9), (0x1C285, 0x1C391, "Attack", 9),
+        (0x1C2CB, 0x1C397, "Defense", 9), (0x1C311, 0x1C39D, "Speed", 9),
+        (0x1C923, 0x1C9BF, "Attack", 9), (0x1C93F, 0x1C9C5, "Defense", 9),
+        (0x1C95B, 0x1C9CB, "Speed", 9), (0x1CB3A, 0x1CC50, "Attack", 9),
+        (0x1CB72, 0x1CC56, "Defense", 9), (0x1CBAA, 0x1CC5C, "Speed", 9),
+        (0x1BA5B, 0x1BA68, "Remove this part.", 18),
+        (0x1BAC4, 0x1BB65, positioned("Dev. limit", "/", 0, 88, advances), 18),
+        (0x1BAF7, 0x1BB75, positioned("Use limit", "/", 0, 88, advances), 18),
+        (0x1BB21, 0x1BB85, "Elem:", 5), (0x1BB49, 0x1BBB7, "EP Cost:", 7),
+        (0x1C375, 0x1BB8F, "None", 5),
+        (0x1BE9E, 0x1BF35, "Base part", 10),
+        (0x1BECF, 0x1BF3D, "Material", 10), (0x1BF00, 0x1BF44, "Success", 10),
+    ):
+        redirect(pointer, original, text_record([label], advances, columns), expanded=True)
+    element_stride = 12
+    element_labels = b"".join(
+        text_record([label], advances, 4).ljust(element_stride, b"\0") for label in elements
+    )
+    write_change(rom, 0x1BB34, b"\x05", bytes([element_stride]))
+    write_change(rom, 0x1BB36, address(0x1BB8F, 4), address(store_expanded(element_labels), 4))
+
+    arena_text = json.loads((ROOT / "arena.json").read_text(encoding="utf-8"))
+    for pointer, original in (
+        (0x29542, 0xD56AD), (0x2958D, 0xD56CE), (0x295EF, 0xD56E8), (0x2968A, 0xD5741),
+        (0x29695, 0xD5762), (0xD5746, 0xD5762), (0xD574A, 0xD578C), (0xD574E, 0xD57B6),
+        (0xD5752, 0xD57E0), (0xD5756, 0xD5809), (0xD575A, 0xD5833), (0xD575E, 0xD585D),
+        (0x297A6, 0xD5887), (0x297C2, 0xD5896), (0x29A11, 0xD5911), (0x29A4B, 0xD5924),
+        (0x2A427, 0xD5937), (0x2A4FE, 0xD5948),
+        (0xD5BB2, 0xD5957), (0xD5BB6, 0xD597C), (0xD5BBA, 0xD5998),
+        (0xD5BC2, 0xD59B5), (0xD5BC6, 0xD59DA), (0xD5BCA, 0xD59F4),
+        (0xD5BD2, 0xD5A11), (0xD5BD6, 0xD5A36), (0xD5BDA, 0xD5A50),
+        (0xD5BE2, 0xD5A6D), (0xD5BE6, 0xD5A93), (0xD5BEA, 0xD5AAC),
+        (0xD5BF2, 0xD5AC9), (0xD5BF6, 0xD5AEF), (0xD5BFA, 0xD5B0B),
+        (0xD5C02, 0xD5B28), (0xD5C06, 0xD5B4F), (0xD5C12, 0xD5B71), (0xD5C16, 0xD5B97),
+    ):
+        lines = arena_text[f"{original:x}"]
+        redirect(pointer, original, text_record(lines, advances, 18), expanded=True)
+    redirect(0x29490, 0xD56D8, text_record([choices(40, 88, advances)], advances, 18), expanded=True)
+
+    # The Arena advances through its grade and match labels by fixed strides.
+    arena_stride = 16
+    for original, titles, pointers, spans in (
+        (0xD5702, [f"Grade {grade}" for grade in "EDCBASX"], (0x29634, 0x2978D),
+         ((0x2964F, b"\x09\0\0\0"), (0x2979A, b"\x09"))),
+        (0xD58A5, [f"Match {number}" for number in range(1, 7)], (0x299ED,),
+         ((0x299FD, b"\x0a\0\0\0"),)),
+    ):
+        directory = b"".join(
+            text_record([title, ""], advances, 8).ljust(arena_stride, b"\0") for title in titles
+        )
+        destination = address(store_expanded(directory), 4)
+        for pointer in pointers:
+            write_change(rom, pointer, address(original, 4), destination)
+        for operand, expected in spans:
+            write_change(rom, operand, expected, arena_stride.to_bytes(len(expected), "little"))
+    redirect(0x29665, 0xD5738, text_record(["Grade X", ""], advances, 8), expanded=True)
+
+    # The main-menu Help has 16 content rows and a native page counter.
+    # Keep the original elemental glyphs so the glossary matches combat.
+    help_icons = {
+        "[Light]": 0xE7, "[Dark]": 0xE8, "[Fire]": 0xE9, "[Water]": 0xEA,
+        "[Wood]": 0xEB, "[Earth]": 0xEC, "[Wind]": 0xED,
+    }
+    help_pages = {}
+    for filename in ("help-basics.json", "help-combat.json", "help-workshop.json"):
+        for key, lines in json.loads((ROOT / filename).read_text(encoding="utf-8")).items():
+            page = int(key)
+            if page in help_pages:
+                raise ValueError(f"Duplicate Help page {key}")
+            help_pages[page] = lines
+    if set(help_pages) != set(range(1, 18)):
+        raise ValueError("Expected all 17 Help pages")
+
+    for page, lines in help_pages.items():
+        pointer = 0x5D3FD + (page - 1) * 4
+        original = int.from_bytes(base[pointer:pointer + 4], "little") - ROM_BASE
+        end = base.index(END, original)
+        native_rows = base[original:end].split(NEWLINE)
+        if not 1 <= len(lines) <= 16 or len(native_rows) != 17 or not native_rows[0].startswith(b"\xff\x02"):
+            raise ValueError(f"Unexpected row layout in Help page {page}")
+        rows = []
+        for line in lines:
+            if not line:
+                rows.append(b"")
+                continue
+            marker, _, remainder = line.partition(" ")
+            icon = bytes([help_icons[marker]]) if marker in help_icons else b""
+            if icon:
+                line = remainder
+            try:
+                row = text_record([line], advances, 18 - len(icon))
+            except ValueError as error:
+                raise ValueError(f"Help page {page}: {error}") from error
+            rows.append(icon + row[:-2])
+        rows.extend([b""] * (16 - len(rows)))
+        rows.append(native_rows[-1])
+        record = b"\xff\x02" + NEWLINE.join(rows) + END
+        redirect(pointer, original, record, expanded=True)
 
     for (pointer, original), payload in zip(PROLOGUE_POINTERS, crawl_records, strict=True):
         redirect(pointer, original, payload)

@@ -1,0 +1,12 @@
+{
+  "3": ["I'll bring up the list."],
+  "4": ["Which category?"],
+  "5": ["Which category?"],
+  "6": ["Is this okay?"],
+  "8": ["What should we do with it?"],
+  "10": [" used!"],
+  "11": ["That item has no effect."],
+  "12": [" discarded."],
+  "13": ["You can't discard that."],
+  "39": ["Your inventory is full.", "Discard something first."]
+}

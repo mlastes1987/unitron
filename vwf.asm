@@ -122,6 +122,14 @@ ShopNewline:
         and     (XWA+0Fh),8Fh
         jp      021E867h
 
+; The typewriter's native name controls need a whole-tile cursor.
+ShopAlign:
+        ld      HL,0FF0Fh
+        ld      A,1
+        call    020A1BFh
+        call    ShopColumn
+        jp      021E867h
+
 ; FF 08 switches a text record to ASCII. Keep the original parser and all
 ; its existing control codes, clearing the fractional cursor on page changes.
         org     09E0100h
@@ -162,6 +170,26 @@ Dispatch:
         extz    XHL
         sll     2,XHL
         jp      NativeControl
+
+        org     09E0158h
+
+; The trap has already converted its damage to packed decimal in XHL.
+; Count the digits so the native printer does not add leading spaces.
+ChestDamageText:
+        ld      XWA,XHL
+        ld      C,0
+ChestDamageDigits:
+        inc     1,C
+        srl     4,XWA
+        jr      nz,ChestDamageDigits
+        ld      A,5
+        call    022A835h
+        ld      XHL,09E03F0h          ; EP suffix
+        cp      DE,05014h            ; address of remaining HP
+        jr      nz,ChestDamageSuffix
+        ld      XHL,09E03E0h          ; HP suffix
+ChestDamageSuffix:
+        jp      022760Fh
 
 ; The opening crawl uses a separate text interpreter and a 128-tile ring.
 ; FF 80..87 + a byte draws one precomposed tile. The original tilemap update
@@ -290,6 +318,15 @@ NativeItemName:
         sll     3,XHL
         add     XHL,02E1B12h
         ret
+
+        org     09E02A0h
+
+; English item names end with alignment while proportional mode is active.
+; Dialogue disables that mode before its native wait-for-button control.
+ShopItemEnd:
+        bit     7,(04E92h)          ; window 1 text flags
+        jp      nz,ShopAlign
+        jp      021E7FAh
 
         org     09E02B0h
 
